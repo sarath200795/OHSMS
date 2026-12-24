@@ -9,28 +9,71 @@
 // module off removes it from every screen of a running tenant the instant it is
 // written, and an accidental brush against a switch is not an intention. The
 // unsaved state is visible, discardable, and named.
+//
+// Post-payment fields live on the same document as the module map so a replica
+// of this console writes the same record. They are a ledger for the operator:
+// billingStatus does not itself hide a module. The switches do.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { toastCaught } from '../../shared/lib/toastCaught'
 import { isPermissionDenied } from '../../shared/lib/permissionDenied'
 import {
-  Building2, Check, RotateCcw, Save, Search, ShieldCheck, SlidersHorizontal, X,
+  Building2,
+  Check,
+  RotateCcw,
+  Save,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { listOrganizations } from '../../shared/org/orgData'
 import { MODULES, ADDONS } from '../../shared/modules/registry'
 import {
   ALL_MODULE_KEYS,
+  BILLING_PLANS,
+  BILLING_STATUSES,
   disabledKeys,
+  normalizeBilling,
   normalizeEntitlement,
   resetEntitlement,
+  sameBilling,
   saveEntitlement,
   subscribeAllEntitlements,
 } from '../../shared/modules/entitlements'
-import { PageHeader, Card, Button, Input, Badge, SkeletonCard, EmptyState, ModuleMark } from '../../shared/ui'
+import { COMMERCIAL_PRESETS, applyCommercialPreset } from '../../shared/modules/commercialPresets'
+import {
+  PageHeader,
+  Card,
+  Button,
+  Input,
+  Select,
+  Textarea,
+  Field,
+  Badge,
+  SkeletonCard,
+  EmptyState,
+  ModuleMark,
+} from '../../shared/ui'
 
 const TOTAL = ALL_MODULE_KEYS.length
+
+const PLAN_LABEL = {
+  individual: 'Individual apps',
+  suite: 'Full OHS Suite',
+  trial: 'Trial',
+  custom: 'Custom',
+}
+
+const STATUS_LABEL = {
+  active: 'Active',
+  pending_payment: 'Pending payment',
+  trial: 'Trial',
+  suspended: 'Suspended',
+  expired: 'Expired',
+}
 
 /** Two maps agree on every known key. */
 function sameMap(a, b) {
@@ -64,13 +107,18 @@ export default function ModuleAccess() {
           setLoadError(err?.message || 'Could not load the organization list.')
         }
       })
-    return () => { live = false }
+    return () => {
+      live = false
+    }
   }, [])
 
   useEffect(
     () =>
       subscribeAllEntitlements(
-        (map) => { setEnts(map); setEntsReady(true) },
+        (map) => {
+          setEnts(map)
+          setEntsReady(true)
+        },
         (err) => {
           setEntsReady(true)
           if (!isPermissionDenied(err)) {
@@ -81,10 +129,8 @@ export default function ModuleAccess() {
     []
   )
 
-  const stored = useMemo(
-    () => ents[selected]?.map || normalizeEntitlement(null),
-    [ents, selected]
-  )
+  const stored = useMemo(() => ents[selected]?.map || normalizeEntitlement(null), [ents, selected])
+  const storedBilling = useMemo(() => normalizeBilling(ents[selected]?.raw), [ents, selected])
 
   // Adopt the stored state when the selection changes. An in-flight edit for
   // the same org is left alone: a snapshot arriving from this very save (or
@@ -93,29 +139,55 @@ export default function ModuleAccess() {
     setDraft(null)
   }, [selected])
 
-  const working = draft || stored
-  const dirty = draft !== null && !sameMap(draft, stored)
+  const working = draft?.map || stored
+  const workingBilling = draft?.billing || storedBilling
+  const dirty =
+    draft !== null && (!sameMap(draft.map, stored) || !sameBilling(draft.billing, storedBilling))
 
   const rows = useMemo(() => {
     const q = filter.trim().toLowerCase()
-    const list = (orgs || []).filter((o) => !q || o.name.toLowerCase().includes(q) || o.id.toLowerCase().includes(q))
+    const list = (orgs || []).filter(
+      (o) => !q || o.name.toLowerCase().includes(q) || o.id.toLowerCase().includes(q)
+    )
     return list.map((o) => {
       const e = ents[o.id]
       const off = e ? disabledKeys(e.map).length : 0
-      return { ...o, configured: Boolean(e), off }
+      const billing = normalizeBilling(e?.raw)
+      return { ...o, configured: Boolean(e), off, billing }
     })
   }, [orgs, ents, filter])
 
   const current = rows.find((o) => o.id === selected) || (orgs || []).find((o) => o.id === selected)
 
-  const setKey = (key, on) => setDraft({ ...working, [key]: on })
-  const setAll = (on) => setDraft(Object.fromEntries(ALL_MODULE_KEYS.map((k) => [k, on])))
+  const edit = (patch) =>
+    setDraft({
+      map: patch.map || working,
+      billing: patch.billing || workingBilling,
+    })
+
+  const setKey = (key, on) => edit({ map: { ...working, [key]: on } })
+  const setAll = (on) => edit({ map: Object.fromEntries(ALL_MODULE_KEYS.map((k) => [k, on])) })
+  const setBilling = (key, value) => edit({ billing: { ...workingBilling, [key]: value } })
+
+  const applyPreset = (presetId) => {
+    const preset = COMMERCIAL_PRESETS.find((p) => p.id === presetId)
+    if (!preset) return
+    edit({
+      map: applyCommercialPreset(working, presetId),
+      billing: { ...workingBilling, plan: preset.plan },
+    })
+  }
 
   const save = async () => {
     if (!selected) return
     setBusy(true)
     try {
-      await saveEntitlement(selected, working, { uid: user?.uid, email: profile?.email || user?.email || '' })
+      await saveEntitlement(
+        selected,
+        working,
+        { uid: user?.uid, email: profile?.email || user?.email || '' },
+        workingBilling
+      )
       setDraft(null)
       toast.success(`Saved — ${current?.name || selected}`)
     } catch (err) {
@@ -145,7 +217,7 @@ export default function ModuleAccess() {
     <>
       <PageHeader
         title="Module access"
-        subtitle="Which modules each organization can see and use"
+        subtitle="Which modules each organization can see and use, and the payment recorded against it"
         icon={SlidersHorizontal}
         actions={
           <Badge tone="brand">
@@ -166,7 +238,10 @@ export default function ModuleAccess() {
         <Card className="p-0">
           <div className="border-b border-ink-100 p-4">
             <div className="relative">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400"
+              />
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -181,13 +256,17 @@ export default function ModuleAccess() {
           </div>
 
           {loading ? (
-            <div className="p-4"><SkeletonCard /></div>
+            <div className="p-4">
+              <SkeletonCard />
+            </div>
           ) : rows.length === 0 ? (
             <div className="p-4">
               <EmptyState
                 icon={Building2}
                 title="No organizations"
-                description={filter ? 'Nothing matches that search.' : 'No organization has registered yet.'}
+                description={
+                  filter ? 'Nothing matches that search.' : 'No organization has registered yet.'
+                }
               />
             </div>
           ) : (
@@ -204,15 +283,26 @@ export default function ModuleAccess() {
                         active ? 'is-on' : 'hover:bg-white/45'
                       }`}
                     >
-                      <ModuleMark tone={active ? 'brand' : 'slate'} size="sm" className="h-8 w-8 rounded-xl">
+                      <ModuleMark
+                        tone={active ? 'brand' : 'slate'}
+                        size="sm"
+                        className="h-8 w-8 rounded-xl"
+                      >
                         <Building2 size={15} />
                       </ModuleMark>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-semibold text-ink-900">{o.name}</span>
+                        <span className="block truncate text-[13.5px] font-semibold text-ink-900">
+                          {o.name}
+                        </span>
                         <span className="block text-[11.5px] text-ink-400">
                           {o.off === 0
-                            ? o.configured ? 'All modules on' : 'All modules on (default)'
+                            ? o.configured
+                              ? 'All modules on'
+                              : 'All modules on (default)'
                             : `${o.off} of ${TOTAL} off`}
+                          {o.billing?.billingStatus
+                            ? ` · ${STATUS_LABEL[o.billing.billingStatus] || o.billing.billingStatus}`
+                            : ''}
                         </span>
                       </span>
                       {o.off > 0 && <Badge tone="amber">{TOTAL - o.off}</Badge>}
@@ -246,8 +336,11 @@ export default function ModuleAccess() {
                   {current?.name || selected}
                 </p>
                 <p className="text-[11.5px] text-ink-400">
-                  {ALL_MODULE_KEYS.filter((k) => working[k] !== false).length} of {TOTAL} modules enabled
-                  {ents[selected]?.raw?.updatedByEmail ? ` · last set by ${ents[selected].raw.updatedByEmail}` : ''}
+                  {ALL_MODULE_KEYS.filter((k) => working[k] !== false).length} of {TOTAL} modules
+                  enabled
+                  {ents[selected]?.raw?.updatedByEmail
+                    ? ` · last set by ${ents[selected].raw.updatedByEmail}`
+                    : ''}
                 </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => setAll(true)} disabled={busy}>
@@ -257,7 +350,13 @@ export default function ModuleAccess() {
                 Disable all
               </Button>
               {dirty && (
-                <Button variant="ghost" size="sm" icon={X} onClick={() => setDraft(null)} disabled={busy}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={X}
+                  onClick={() => setDraft(null)}
+                  disabled={busy}
+                >
                   Discard
                 </Button>
               )}
@@ -272,13 +371,114 @@ export default function ModuleAccess() {
               </p>
             )}
 
+            <section
+              className="border-b border-ink-100 px-5 py-4"
+              aria-labelledby="billing-heading"
+            >
+              <h2 id="billing-heading" className="text-[13.5px] font-bold text-ink-900">
+                Post-payment &amp; Plan
+              </h2>
+              <p className="mt-1 text-[12px] leading-snug text-ink-500">
+                Record the plan, payment reference and validity after payment. These fields are
+                stored with the module map. They do not switch modules on or off by themselves.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Plan">
+                  <Select
+                    value={workingBilling.plan}
+                    onChange={(e) => setBilling('plan', e.target.value)}
+                    disabled={busy}
+                  >
+                    <option value="">Not recorded</option>
+                    {BILLING_PLANS.map((plan) => (
+                      <option key={plan} value={plan}>
+                        {PLAN_LABEL[plan]}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Billing status">
+                  <Select
+                    value={workingBilling.billingStatus}
+                    onChange={(e) => setBilling('billingStatus', e.target.value)}
+                    disabled={busy}
+                  >
+                    <option value="">Not recorded</option>
+                    {BILLING_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {STATUS_LABEL[status]}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Payment reference / UPI UTR">
+                  <Input
+                    value={workingBilling.paymentRef}
+                    onChange={(e) => setBilling('paymentRef', e.target.value.slice(0, 120))}
+                    maxLength={120}
+                    disabled={busy}
+                    autoComplete="off"
+                    placeholder="UTR or invoice number"
+                  />
+                </Field>
+                <Field label="Valid until">
+                  <Input
+                    type="date"
+                    value={workingBilling.validUntil}
+                    onChange={(e) => setBilling('validUntil', e.target.value)}
+                    disabled={busy}
+                  />
+                </Field>
+                <Field label="Billing notes" className="sm:col-span-2">
+                  <Textarea
+                    value={workingBilling.billingNotes}
+                    onChange={(e) => setBilling('billingNotes', e.target.value.slice(0, 500))}
+                    maxLength={500}
+                    rows={3}
+                    disabled={busy}
+                    placeholder="Invoice notes, bank reference, or anything the next operator needs"
+                  />
+                </Field>
+              </div>
+            </section>
+
+            <section
+              className="border-b border-ink-100 px-5 py-4"
+              aria-labelledby="presets-heading"
+            >
+              <h2 id="presets-heading" className="text-[13.5px] font-bold text-ink-900">
+                Commercial product presets
+              </h2>
+              <p className="mt-1 text-[12px] leading-snug text-ink-500">
+                One click sets the matching suite modules. An individual product turns the others
+                off. Full OHS Suite turns every standard module on. You can still change any switch
+                below before saving.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {COMMERCIAL_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    variant="soft"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => applyPreset(preset.id)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </section>
+
             <ul className="divide-y divide-ink-100">
               {MODULES.map((m) => (
                 <ModuleRow
                   key={m.key}
                   module={m}
                   on={working[m.key] !== false}
-                  changed={draft !== null && (stored[m.key] !== false) !== (working[m.key] !== false)}
+                  changed={
+                    draft !== null && (stored[m.key] !== false) !== (working[m.key] !== false)
+                  }
                   disabled={busy}
                   onChange={(on) => setKey(m.key, on)}
                 />
@@ -300,7 +500,9 @@ export default function ModuleAccess() {
                       key={a.key}
                       module={a}
                       on={working[a.key] === true}
-                      changed={draft !== null && (stored[a.key] === true) !== (working[a.key] === true)}
+                      changed={
+                        draft !== null && (stored[a.key] === true) !== (working[a.key] === true)
+                      }
                       disabled={busy}
                       onChange={(on) => setKey(a.key, on)}
                     />
@@ -312,8 +514,8 @@ export default function ModuleAccess() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 p-5">
               <p className="max-w-md text-[11.5px] text-ink-400">
                 An organization with no record here gets the full product — every module on, every
-                add-on off. Restoring the default deletes its record rather than writing each switch,
-                so modules added later stay on and add-ons added later stay off.
+                add-on off. Restoring the default deletes its record rather than writing each
+                switch, so modules added later stay on and add-ons added later stay off.
               </p>
               <Button
                 variant="ghost"
@@ -337,13 +539,17 @@ function ModuleRow({ module: m, on, changed, disabled, onChange }) {
   const Icon = m.icon
   return (
     <li className={`flex items-start gap-4 px-5 py-4 ${changed ? 'bg-amber-50/60' : ''}`}>
-      <span className={`mt-0.5 grid h-9 w-9 flex-none place-items-center rounded-xl ${on ? 'bg-brand-50 text-brand-700' : 'bg-surface-100 text-ink-400'}`}>
+      <span
+        className={`mt-0.5 grid h-9 w-9 flex-none place-items-center rounded-xl ${on ? 'bg-brand-50 text-brand-700' : 'bg-surface-100 text-ink-400'}`}
+      >
         <Icon size={17} />
       </span>
       <div className="min-w-0 flex-1">
         <p className={`text-[13.5px] font-bold ${on ? 'text-ink-900' : 'text-ink-400'}`}>
           {m.title}
-          {changed && <span className="ml-2 text-[11px] font-semibold text-amber-700">changed</span>}
+          {changed && (
+            <span className="ml-2 text-[11px] font-semibold text-amber-700">changed</span>
+          )}
         </p>
         <p className="mt-0.5 text-[12px] leading-snug text-ink-500">{m.description}</p>
       </div>

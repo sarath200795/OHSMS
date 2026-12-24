@@ -20,20 +20,54 @@
 // Only an explicit `false` turns a module off. `normalizeEntitlement` is what
 // makes that true everywhere rather than at each call site.
 // ─────────────────────────────────────────────────────────────────────────────
-import {
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  serverTimestamp,
-  setDoc,
-} from '../data/client.js'
+import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from '../data/client.js'
 import { db } from '../firebase'
 import { MODULES, ADDONS, OPT_IN_KEYS } from './registry'
 
 export const ENTITLEMENTS_COLLECTION = 'moduleEntitlements'
 
 export const entitlementRef = (orgId) => doc(db, ENTITLEMENTS_COLLECTION, orgId)
+
+/** Allowed `plan` values. Empty means the operator has not recorded one. */
+export const BILLING_PLANS = ['individual', 'suite', 'trial', 'custom']
+
+/** Allowed `billingStatus` values. Empty means the operator has not recorded one. */
+export const BILLING_STATUSES = ['active', 'pending_payment', 'trial', 'suspended', 'expired']
+
+export const BILLING_KEYS = ['plan', 'billingStatus', 'paymentRef', 'validUntil', 'billingNotes']
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Post-payment fields from a stored entitlement document.
+ *
+ * Absent keys become empty strings so a document written before billing existed
+ * and a document whose operator cleared a field look the same to the console.
+ * Unknown plan/status values are dropped rather than shown: the rules refuse
+ * them on write, and displaying a value the next save cannot keep would lie.
+ */
+export function normalizeBilling(data) {
+  const src = data && typeof data === 'object' ? data : {}
+  const plan = typeof src.plan === 'string' && BILLING_PLANS.includes(src.plan) ? src.plan : ''
+  const billingStatus =
+    typeof src.billingStatus === 'string' && BILLING_STATUSES.includes(src.billingStatus)
+      ? src.billingStatus
+      : ''
+  const paymentRef = typeof src.paymentRef === 'string' ? src.paymentRef.slice(0, 120) : ''
+  const validUntil =
+    typeof src.validUntil === 'string' && (src.validUntil === '' || DATE_ONLY.test(src.validUntil))
+      ? src.validUntil.slice(0, 20)
+      : ''
+  const billingNotes = typeof src.billingNotes === 'string' ? src.billingNotes.slice(0, 500) : ''
+  return { plan, billingStatus, paymentRef, validUntil, billingNotes }
+}
+
+/** True when two billing records agree on every stored key. */
+export function sameBilling(a, b) {
+  const left = normalizeBilling(a)
+  const right = normalizeBilling(b)
+  return BILLING_KEYS.every((key) => left[key] === right[key])
+}
 
 /**
  * Every key this document governs — the modules, then the add-ons.
@@ -60,13 +94,16 @@ const optIn = new Set(OPT_IN_KEYS)
  * removed from the product cannot linger as a phantom toggle.
  */
 export function normalizeEntitlement(data) {
-  const stored = data && typeof data.modules === 'object' && data.modules !== null ? data.modules : {}
-  return Object.fromEntries(ALL_MODULE_KEYS.map((key) => [
-    key,
-    // Absent means enabled for a module and DISABLED for an opt-in add-on —
-    // the whole reason optIn exists. See the note on ADDONS in the registry.
-    optIn.has(key) ? stored[key] === true : stored[key] !== false,
-  ]))
+  const stored =
+    data && typeof data.modules === 'object' && data.modules !== null ? data.modules : {}
+  return Object.fromEntries(
+    ALL_MODULE_KEYS.map((key) => [
+      key,
+      // Absent means enabled for a module and DISABLED for an opt-in add-on —
+      // the whole reason optIn exists. See the note on ADDONS in the registry.
+      optIn.has(key) ? stored[key] === true : stored[key] !== false,
+    ])
+  )
 }
 
 /** True if `key` is enabled under `map` (a normalized map, or a raw document). */
@@ -153,10 +190,15 @@ export function subscribeAllEntitlements(cb, onError) {
  * did not exist when the operator last looked" — and that difference is what
  * the console shows an operator who is deciding what to change.
  */
-export async function saveEntitlement(orgId, map, actor) {
+export async function saveEntitlement(orgId, map, actor, billing) {
   const modules = Object.fromEntries(ALL_MODULE_KEYS.map((key) => [key, map?.[key] !== false]))
+  // Billing is written on every save, including as empty strings. Omitting the
+  // keys would look like a document from before billing existed, and the next
+  // reader could not tell "cleared" from "never recorded".
+  const recorded = normalizeBilling(billing)
   await setDoc(entitlementRef(orgId), {
     modules,
+    ...recorded,
     updatedAt: serverTimestamp(),
     updatedBy: actor?.uid || '',
     updatedByEmail: actor?.email || '',

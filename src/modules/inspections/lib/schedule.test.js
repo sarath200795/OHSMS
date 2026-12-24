@@ -64,10 +64,16 @@ describe('the On Demand frequency', () => {
   })
 
   it('keeps an on-demand form off the calendar, and a monthly one on it', () => {
+    // buildScheduledTasks drops a window whose assignedTo is before today, and
+    // only expands occurrences inside the lookback from today. A fixture dated
+    // 2026-12-01 / March 2026 started failing the day that window closed.
+    const now = new Date()
+    const assignedFrom = `${now.getFullYear()}-01-01`
+    const assignedTo = `${now.getFullYear() + 1}-12-31`
     const base = {
       status: 'Active',
-      assignedFrom: '2026-01-01',
-      assignedTo: '2026-12-01',
+      assignedFrom,
+      assignedTo,
       siteId: 's1',
       siteName: 'Plant 1',
       fields: [],
@@ -79,7 +85,7 @@ describe('the On Demand frequency', () => {
         { ...base, id: 'monthly', title: 'Monthly fire check', frequency: 'Monthly' },
       ],
       records: [],
-      currentMonth: new Date(2026, 2, 1),
+      currentMonth: new Date(now.getFullYear(), now.getMonth(), 1),
     })
     expect(tasks.some((t) => t.templateId === 'monthly')).toBe(true)
     expect(tasks.some((t) => t.templateId === 'onDemand')).toBe(false)

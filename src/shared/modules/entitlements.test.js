@@ -4,7 +4,9 @@ import {
   disabledKeys,
   enabledModules,
   isModuleEnabled,
+  normalizeBilling,
   normalizeEntitlement,
+  sameBilling,
 } from './entitlements'
 import { MODULES, ADDONS, OPT_IN_KEYS } from './registry'
 
@@ -57,7 +59,10 @@ describe('normalizeEntitlement', () => {
   it('survives a malformed document rather than blacking out the app', () => {
     for (const bad of [{}, { modules: null }, { modules: 'yes' }, { modules: [] }]) {
       const map = normalizeEntitlement(bad)
-      expect(MODULES.every((m) => map[m.key]), JSON.stringify(bad)).toBe(true)
+      expect(
+        MODULES.every((m) => map[m.key]),
+        JSON.stringify(bad)
+      ).toBe(true)
     }
   })
 })
@@ -108,5 +113,61 @@ describe('enabledModules', () => {
     const off = Object.fromEntries(ALL_MODULE_KEYS.map((k) => [k, false]))
     expect(enabledModules(off)).toHaveLength(0)
     expect(disabledKeys(off)).toHaveLength(ALL_MODULE_KEYS.length)
+  })
+})
+
+describe('normalizeBilling', () => {
+  it('treats a document written before billing existed as empty fields', () => {
+    expect(normalizeBilling({ modules: { loto: false } })).toEqual({
+      plan: '',
+      billingStatus: '',
+      paymentRef: '',
+      validUntil: '',
+      billingNotes: '',
+    })
+  })
+
+  it('keeps a valid post-payment record', () => {
+    expect(
+      normalizeBilling({
+        plan: 'suite',
+        billingStatus: 'active',
+        paymentRef: 'UTR123',
+        validUntil: '2027-01-31',
+        billingNotes: 'Paid by UPI',
+      })
+    ).toEqual({
+      plan: 'suite',
+      billingStatus: 'active',
+      paymentRef: 'UTR123',
+      validUntil: '2027-01-31',
+      billingNotes: 'Paid by UPI',
+    })
+  })
+
+  it('drops a plan or status the rules would refuse on the next save', () => {
+    const billing = normalizeBilling({
+      plan: 'gold',
+      billingStatus: 'paid',
+      validUntil: '31/01/2027',
+    })
+    expect(billing.plan).toBe('')
+    expect(billing.billingStatus).toBe('')
+    expect(billing.validUntil).toBe('')
+  })
+
+  it('caps payment reference and notes at the stored limits', () => {
+    const billing = normalizeBilling({
+      paymentRef: 'x'.repeat(200),
+      billingNotes: 'n'.repeat(600),
+    })
+    expect(billing.paymentRef).toHaveLength(120)
+    expect(billing.billingNotes).toHaveLength(500)
+  })
+
+  it('compares two records after normalizing missing keys', () => {
+    expect(sameBilling(null, {})).toBe(true)
+    expect(sameBilling({ plan: 'trial' }, { plan: 'trial', paymentRef: '' })).toBe(true)
+    expect(sameBilling({ plan: 'trial' }, { plan: 'suite' })).toBe(false)
   })
 })

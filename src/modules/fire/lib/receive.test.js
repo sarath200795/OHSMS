@@ -103,7 +103,7 @@ describe('receiveFromVendorUpdate', () => {
     expect(receiveFromVendorUpdate({ ...out, status: STATUS.ACTIVE }, input).error).toMatch(
       /vendor/
     )
-    expect(receiveFromVendorUpdate(out, { ...input, receivedOn: '2026-12-01' }).error).toMatch(
+    expect(receiveFromVendorUpdate(out, { ...input, receivedOn: '2099-12-01' }).error).toMatch(
       /future/
     )
     expect(
