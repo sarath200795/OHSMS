@@ -47,7 +47,7 @@
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
     "lucide-react": "^0.417.0",
-    "papaparse": "^5.4.1",
+    "papaparse": "^5.7.2",
     "qrcode": "^1.5.4",
     "qrcode.react": "^3.1.0",
     "react": "^18.3.1",
@@ -55,7 +55,7 @@
     "react-hot-toast": "^2.4.1",
     "react-leaflet": "^4.2.1",
     "react-leaflet-cluster": "^2.1.0",
-    "react-router-dom": "^7.18.4",
+    "react-router-dom": "^7.18.8",
     "react-to-print": "^2.15.1",
     "recharts": "^2.12.7",
     "three": "^0.185.1",
@@ -70,7 +70,9 @@
     "uuid": "^11.1.1",
     "firebase-tools": {
       "@google-cloud/pubsub": "^6.3.1"
-    }
+    },
+    "dompurify": "^3.5.2",
+    "websocket-driver": "^0.8.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

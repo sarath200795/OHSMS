@@ -108,6 +108,38 @@ Only an explicit `false` disables a module. `normalizeEntitlement` in
 "Restore default" on the console **deletes** the record rather than writing every
 module `true`, so the org keeps getting new modules automatically.
 
+## Post-payment fields
+
+The same `moduleEntitlements/{orgId}` document may also carry a billing ledger.
+Every key is optional. A document written before these fields existed is still
+valid, and a save that omits them is still accepted.
+
+| Field           | Meaning                                                                |
+| --------------- | ---------------------------------------------------------------------- |
+| `plan`          | `individual`, `suite`, `trial`, `custom`, or empty                     |
+| `billingStatus` | `active`, `pending_payment`, `trial`, `suspended`, `expired`, or empty |
+| `paymentRef`    | UPI UTR or invoice number, at most 120 characters                      |
+| `validUntil`    | `YYYY-MM-DD`, or empty                                                 |
+| `billingNotes`  | Free text, at most 500 characters                                      |
+
+Only a platform operator may write them. The rules refuse any other key, any
+value outside those lists, and any over-long string.
+
+These fields are a record of payment. They do **not** switch modules. Access is
+still the `modules` map: an organization whose `billingStatus` is `expired`
+keeps whatever modules the operator last saved until those switches change.
+The console's commercial presets (Fire Marshal, HECP LOTO, Permit to Work,
+ISO 45001 Auditor, HIRA, Full OHS Suite) fill that map in one click; the
+per-module switches remain underneath.
+
+Approved members of the organization can read the entitlement document, which
+is how the app knows which tiles to draw. The billing fields travel with that
+read. Do not put anything in `billingNotes` that a tenant admin must not see.
+
+A replica of this console — including one hosted on another origin — must write
+this same shape. Deploy `firestore.rules` before a client that writes the new
+keys, or those saves are refused.
+
 ## Organizations
 
 `/platform/organizations` lists every organization: its name, the activity

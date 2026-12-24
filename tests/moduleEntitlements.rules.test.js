@@ -329,3 +329,69 @@ describe('the platform operator', () => {
     }))
   })
 })
+
+describe('post-payment fields on the entitlement document', () => {
+  const billed = (uid, extra = {}) => ({
+    ...payload(uid, { loto: false, equipment: true }),
+    plan: 'individual',
+    billingStatus: 'active',
+    paymentRef: 'UTR-998877',
+    validUntil: '2027-03-31',
+    billingNotes: 'UPI confirmed',
+    ...extra,
+  })
+
+  it('lets an operator record a valid post-payment ledger', async () => {
+    await assertSucceeds(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops')))
+  })
+
+  it('lets an operator write the original module-only shape', async () => {
+    await assertSucceeds(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), payload('ops', { loto: true })))
+  })
+
+  it('lets an operator clear billing fields with empty strings', async () => {
+    await assertSucceeds(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops', {
+      plan: '',
+      billingStatus: '',
+      paymentRef: '',
+      validUntil: '',
+      billingNotes: '',
+    })))
+  })
+
+  it('refuses a plan the console does not offer', async () => {
+    await assertFails(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops', { plan: 'gold' })))
+  })
+
+  it('refuses a billing status the console does not offer', async () => {
+    await assertFails(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops', { billingStatus: 'paid' })))
+  })
+
+  it('refuses a payment reference longer than 120 characters', async () => {
+    await assertFails(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops', {
+      paymentRef: 'x'.repeat(121),
+    })))
+  })
+
+  it('refuses a validUntil value that is not YYYY-MM-DD', async () => {
+    await assertFails(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops', {
+      validUntil: '31-03-2027',
+    })))
+  })
+
+  it('refuses billing notes longer than 500 characters', async () => {
+    await assertFails(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops', {
+      billingNotes: 'n'.repeat(501),
+    })))
+  })
+
+  it('refuses a tenant admin writing billing fields onto their own entitlement', async () => {
+    await assertFails(setDoc(doc(as('own'), 'moduleEntitlements', ORG), billed('own')))
+  })
+
+  it('still refuses unrelated fields beside a valid ledger', async () => {
+    await assertFails(setDoc(doc(as('ops'), 'moduleEntitlements', ORG), billed('ops', {
+      internalNotes: 'not a billing field',
+    })))
+  })
+})
