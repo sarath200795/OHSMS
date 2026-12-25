@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 //
-// The guard both shells mount. It was inline in AppChrome, which is how
-// /platform — the one screen that does not go through AppChrome — ended up as
-// the only route in the product with no inactivity logout, on the account that
-// can change what every customer may use.
+// The guard every signed-in shell mounts. It was inline in AppChrome, which is
+// how a shell that did not go through AppChrome ended up as the only route in
+// the product with no inactivity logout.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
@@ -68,8 +67,7 @@ describe('on expiry', () => {
   })
 
   it('survives a shell that passed no signOut rather than crashing it', () => {
-    // The platform console renders this beside its own sign-out button; a
-    // throw here would take the whole operator screen down with it.
+    // A shell that omitted signOut must not crash the rest of the tree.
     Object.assign(state, { isExpired: true })
     expect(() => render(<IdleGuard />)).not.toThrow()
   })

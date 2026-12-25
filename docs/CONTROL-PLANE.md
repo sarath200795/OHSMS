@@ -33,7 +33,8 @@ identity provider. Deploy one service per company.
 The lifecycle:
 
 1. The company registers on the shared site with **Use your own database**.
-   The request appears at `/platform/provisioning`, and operators are emailed.
+   The request appears on the operator console at `https://weehs.org/platform/`,
+   and operators are emailed.
 2. You deploy that company's environment (steps 1–6).
 3. You file the request on it (step 7). It emails the company's handoff
    contact a one-time link.
@@ -47,7 +48,7 @@ The lifecycle:
   It can be the Firebase project or a separate one.
 - These APIs enabled: Cloud Run, Cloud Build, Artifact Registry, Cloud SQL
   Admin, Secret Manager.
-- From `/platform/provisioning`: the company's request (id, organization,
+- From the operator console at `https://weehs.org/platform/`: the company's request (id, organization,
   contact, hosting mode, sign-in method, issuer URL, client id, bucket choice).
 - The web address the company will use, for example `https://ehs.example.com`.
   It is a deploy setting (`PUBLIC_ORIGIN`, step 5), not part of the image.
@@ -223,7 +224,7 @@ configured" until step 8: there is no IdP yet.
 
 ## 7. File the request
 
-Copy the request from `/platform/provisioning` into a file, `request.json`,
+Copy the request from the operator console at `https://weehs.org/platform/` into a file, `request.json`,
 with exactly these fields (the id is the one shown there):
 
 ```json
@@ -392,7 +393,7 @@ src/shared/data/realProviders.test.js` reads Google's and Microsoft's live
   deploy secret (step 3), arranged with the company directly.
 - **One instance.** `--max-instances=1`, as above.
 - **The shared site does not learn the outcome.** The request at
-  `/platform/provisioning` stays `requested` after the environment goes live.
+  the request on the operator console stays `requested` after the environment goes live.
 - **Mail from the environment** is plain text and uses the SMTP settings given
   at deploy; without them the operator relays the handoff link.
 

@@ -235,10 +235,10 @@ function AppChromeInner({ children }) {
                 >
                   Security &amp; two-factor
                 </MenuItem>
-                {/* No link to the platform console lives here, deliberately. It
-                  is a separate application with its own sign-in, and a door to
-                  it inside a tenant's menu is the confusion the separation
-                  exists to remove. */}
+                {/* No link to the operator console lives here, deliberately. It
+                  is a separate application at https://weehs.org/platform/, and
+                  a door to it inside a tenant's menu is the confusion the
+                  separation exists to remove. */}
                 <MenuItem icon={LogOut} danger onClick={() => signOut?.()}>
                   Sign out
                 </MenuItem>

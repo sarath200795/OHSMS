@@ -61,7 +61,7 @@ describe('own-database request: what the founder receives', () => {
     expect(ack.text).toContain('Company SAML')
     expect(ack.text).toContain('ops@northwind.test will receive a separate one-time secure link')
     expect(ack.text).toContain('nothing was created and no account exists')
-    expect(sent[1].text).toContain('https://suite.weehs.org/platform/provisioning')
+    expect(sent[1].text).toContain('https://weehs.org/platform/')
   })
 
   it('carries no secret and no link to anything the filer typed', async () => {

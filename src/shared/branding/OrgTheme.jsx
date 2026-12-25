@@ -3,8 +3,8 @@
 //
 // AuthProvider already holds the live org document, so this sits next to the
 // rest of the tree and rewrites `--canvas` / `--brand-*` whenever that
-// snapshot (or the resolved logo) changes. Login and the platform console
-// have no org — the kit defaults in index.css stay.
+// snapshot (or the resolved logo) changes. Login has no org — the kit
+// defaults in index.css stay.
 //
 // A stored theme whose canvasSource is `logo` or `custom` wins. Sampling is
 // how a mark gets its colours in the first place, and how an upload that

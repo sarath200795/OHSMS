@@ -18,7 +18,6 @@ import { clearSharedSubscriptions } from '../org/sharedSubscription'
 import { reportError } from '../monitoring'
 import { isMfaRequired, resolverFor, completeTotpSignIn } from './mfa'
 import { nativePlatform } from '../mobile/native'
-import { subscribePlatformAdmin } from './platformAdmin'
 import { startSession, endSession } from './sessionConstants'
 import {
   normalizeEntitlement,
@@ -79,10 +78,6 @@ export function AuthProvider({ children }) {
   // the document says otherwise — including during the moment before it loads.
   const [moduleMap, setModuleMap] = useState(() => normalizeEntitlement(null))
   const [modulesReady, setModulesReady] = useState(false)
-  // null while the grant is still being read. The difference matters: the guard
-  // on the console shows a not-found page to everyone who is not an operator,
-  // and doing that before the answer is known would show it to the operator.
-  const [platformAdmin, setPlatformAdmin] = useState(null)
 
   // During render, not in the effect below: a child's <Navigate> runs its
   // effect first and would strip the fragment. See adoptSessionFromHash.
@@ -100,7 +95,6 @@ export function AuthProvider({ children }) {
       if (!uid) {
         setUser(null)
         setProfile(null)
-        setPlatformAdmin(false)
         setLoading(false)
         return undefined
       }
@@ -211,18 +205,6 @@ export function AuthProvider({ children }) {
       setModulesReady(true)
     })
   }, [profile?.orgId, profile?.status])
-
-  // Whether this account operates the platform. Watched rather than fetched
-  // once, so a grant added or removed in the Firebase console takes effect in
-  // an open tab without a sign-out.
-  useEffect(() => {
-    if (!user?.uid) {
-      setPlatformAdmin(false) // resolved, and resolved to no.
-      return undefined
-    }
-    setPlatformAdmin(null)
-    return subscribePlatformAdmin(user.uid, setPlatformAdmin)
-  }, [user?.uid])
 
   /**
    * Wait for the orgId custom claim to reach the session token.
@@ -460,11 +442,6 @@ export function AuthProvider({ children }) {
     isAdmin: role === 'admin',
     isManager: role === 'admin' || role === 'manager',
     isReadOnly: role === 'auditor',
-    // Operator of the platform, not of this tenant. Deliberately NOT folded
-    // into isAdmin: every admin-only screen in the product is about configuring
-    // one organization, and the platform console is the one screen that is not.
-    isPlatformAdmin: platformAdmin === true,
-    platformAdminReady: platformAdmin !== null,
     moduleMap,
     modulesReady,
     moduleEnabled: (key) => isModuleEnabled(moduleMap, key),

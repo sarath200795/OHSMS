@@ -8,7 +8,7 @@
 //   - Own database. The wizard files provisioningRequests/{id} and stops. The
 //     founder is told the request arrived and what happens next, and each
 //     platform operator is told there is a request waiting — before this, a
-//     request could sit unseen until someone opened /platform/provisioning.
+//     request could sit unseen until someone opened the operator console.
 //     This mail is NOT the secret handoff. The one-time link is issued by the
 //     control plane (stack/server.mjs) and only it holds the token.
 //   - WEEHS database. registerOrganization creates organizations/{id}; the
@@ -119,13 +119,16 @@ export function renderRequestReceivedMail(request = {}, { requestId = '' } = {})
   return { subject, text, html, senderName }
 }
 
-export function renderOperatorAlertMail(request = {}, { requestId = '', appOrigin = '' } = {}) {
+// The operator console is no longer served by this suite. Mail has to name
+// the origin that actually hosts it, not APP_ORIGIN (the customer app).
+export const OPERATOR_CONSOLE_URL = 'https://weehs.org/platform/'
+
+export function renderOperatorAlertMail(request = {}, { requestId = '' } = {}) {
   const orgName = line(request.orgName)
   const subject = safeLine(
     orgName ? `New own-database request: ${orgName}` : 'New own-database request',
     120
   )
-  const path = '/platform/provisioning'
   const { text, html, senderName } = renderLayout({
     subject,
     label: 'Provisioning',
@@ -144,9 +147,9 @@ export function renderOperatorAlertMail(request = {}, { requestId = '', appOrigi
         text: 'File it on the control plane to send the one-time secret handoff link. Until then the request stays requested.',
       },
     ],
-    actionLabel: 'Open provisioning requests',
-    url: linkTo(appOrigin, path),
-    path,
+    actionLabel: 'Open the operator console',
+    url: OPERATOR_CONSOLE_URL,
+    path: OPERATOR_CONSOLE_URL,
   })
   return { subject, text, html, senderName }
 }
@@ -273,7 +276,6 @@ export async function deliverProvisioningMail({
     log.error('registration mail is not configured', { requestId, missing })
     return { ...result, reason: 'not-configured' }
   }
-  const appOrigin = mailer.config.appOrigin
   const ledger = (key) =>
     db.doc(`provisioningRequests/${requestId}/notifications/${notificationId(key)}`)
 
@@ -303,7 +305,7 @@ export async function deliverProvisioningMail({
     }
   }
 
-  const alert = renderOperatorAlertMail(request, { requestId, appOrigin })
+  const alert = renderOperatorAlertMail(request, { requestId })
   const seen = new Set()
   for (const op of operators.slice(0, MAX_OPERATORS)) {
     const to = mailboxAddress(op?.email)

@@ -4,11 +4,11 @@
 //   node scripts/grant-platform-admin.mjs <uid>          # emulators
 //   node scripts/grant-platform-admin.mjs <uid> --prod   # prints console steps
 //
-// The grant is what makes /platform reachable and its writes accepted. It is
-// deliberately unwritable from the app — see the /platformAdmins block in
-// firestore.rules — so there is no signed-in path to create the first one, and
-// there is not supposed to be. That is the property this file exists to respect
-// rather than route around.
+// The grant is what makes the operator console at https://weehs.org/platform/
+// reachable and its writes accepted. It is deliberately unwritable from the
+// app — see the /platformAdmins block in firestore.rules — so there is no
+// signed-in path to create the first one, and there is not supposed to be.
+// That is the property this file exists to respect rather than route around.
 //
 // Against the EMULATOR it writes the document directly through the emulator's
 // own REST endpoint, which bypasses rules by design. That is safe because the
@@ -56,9 +56,9 @@ represents:
 Nothing else is needed — the grant IS the document's existence; the field is
 only there so the next person to read the console knows whose uid it is.
 
-Then sign in at /platform/login with that account — the operator's own door.
-The customer app has no link to it, and the account needs no organization: give
-it none, so it can never be mistaken for a member of one.
+Then sign in at https://weehs.org/platform/ with that account — the operator's
+own door. The customer app has no link to it, and the account needs no
+organization: give it none, so it can never be mistaken for a member of one.
 
 To revoke, delete the document. Open tabs lose the console within seconds — the
 client watches the document rather than reading it once.
@@ -87,4 +87,4 @@ if (!res.ok) {
 }
 
 console.log(`\n✓ platformAdmins/${uid} created in the emulator (project ${PROJECT}).`)
-console.log('  Sign in at /platform/login with that account.\n')
+console.log('  Sign in at https://weehs.org/platform/ with that account.\n')
