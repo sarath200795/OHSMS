@@ -6,7 +6,6 @@ const h = vi.hoisted(() => ({
   findOrgByName: vi.fn(),
   batch: { set: vi.fn(), commit: vi.fn() },
   doc: vi.fn(() => ({ id: 'reqNorthwind1' })),
-  getDocs: vi.fn(),
 }))
 
 vi.mock('../firebase', () => ({ db: {} }))
@@ -15,17 +14,13 @@ vi.mock('firebase/firestore', () => ({
   doc: (...args) => h.doc(...args),
   writeBatch: () => h.batch,
   serverTimestamp: () => ({ __server: true }),
-  getDocs: (...args) => h.getDocs(...args),
-  query: (...args) => ({ args }),
-  orderBy: () => ({}),
-  limit: () => ({}),
 }))
 vi.mock('./orgData', () => ({
   findOrgByName: (...args) => h.findOrgByName(...args),
   orgIndexRef: (name) => ({ index: String(name).trim().toLowerCase() }),
 }))
 
-const { fileProvisioningRequest, listProvisioningRequests } = await import('./provisioningRequest')
+const { fileProvisioningRequest } = await import('./provisioningRequest')
 
 const bring = {
   orgName: 'Northwind Metals',
@@ -187,49 +182,6 @@ describe('fileProvisioningRequest', () => {
     await expect(fileProvisioningRequest(bring)).rejects.toThrow(
       /Nothing was created on the WEEHS database/
     )
-  })
-})
-
-describe('listProvisioningRequests', () => {
-  it('returns the allowlisted columns and drops anything else on the document', async () => {
-    h.getDocs.mockResolvedValueOnce({
-      size: 1,
-      docs: [
-        {
-          id: 'reqNorthwind1',
-          data: () => ({
-            orgName: 'Northwind Metals',
-            status: 'requested',
-            engine: 'mysql',
-            password: 'hunter2',
-            dataKeyMaster: 'nope',
-          }),
-        },
-      ],
-    })
-    const listed = await listProvisioningRequests()
-    expect(listed.rows).toEqual([
-      {
-        id: 'reqNorthwind1',
-        status: 'requested',
-        orgName: 'Northwind Metals',
-        address: undefined,
-        contactName: undefined,
-        contactEmail: undefined,
-        handoffContact: undefined,
-        mode: undefined,
-        engine: 'mysql',
-        authMethod: undefined,
-        authIssuer: undefined,
-        authClientId: undefined,
-        bucketMode: undefined,
-        bucketName: undefined,
-        bucketRegion: undefined,
-        presignUrl: undefined,
-        createdAt: undefined,
-      },
-    ])
-    expect(JSON.stringify(listed)).not.toMatch(/hunter2|nope/)
   })
 })
 

@@ -106,4 +106,5 @@ it as an incident: console state drifted, and S-05's whole point was that
 git cannot see that.
 
 Related: `docs/PLATFORM-CONSOLE.md` is the **product** console at
-`/platform` (module entitlements), not Google Cloud. Different checklist.
+`https://weehs.org/platform/` (module entitlements), not Google Cloud.
+Different checklist.

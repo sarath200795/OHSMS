@@ -1,8 +1,14 @@
 # Platform console — module access
 
-Which modules each organization can see and use, controlled from one screen at
-`/platform` by whoever operates the platform. Nobody else can reach it, and no
-tenant can grant itself a module.
+Which modules each organization can see and use, controlled from the operator
+console at `https://weehs.org/platform/` by whoever operates the platform.
+Nobody else can reach it, and no tenant can grant itself a module.
+
+This suite (`suite.weehs.org`) no longer serves `/platform` or
+`/platform/login`. Visiting those paths here falls through to the app's normal
+not-found handling. The grant, the entitlement documents, the Firestore rules
+and the `listPlatformOrganizations` callable still live in this repository,
+because the console at `https://weehs.org/platform/` writes and reads them.
 
 ## How the control works
 
@@ -22,8 +28,8 @@ would be one the tenant could switch back on.
 
 ## A separate application
 
-The console is not a screen inside the customer app. It has its own sign-in at
-`/platform/login`, its own dark shell, and its own guard — and the customer app
+The console is not a screen inside the customer app. It lives at
+`https://weehs.org/platform/`, with its own sign-in, and the customer app
 contains no link to it.
 
 That separation is not decoration. Deciding what _other_ organizations may use
@@ -31,16 +37,12 @@ while signed in as an admin of one of them, under a header carrying that
 customer's name, is how the wrong organization gets edited. So:
 
 - The operator account **belongs to no organization**. It has no `/users`
-  profile, no role and no `orgId`, and the console's guard never asks for one —
-  it goes nowhere near `ProtectedRoute`, which exists to check tenant membership.
-- `/platform/login` is not a general entrance. Signing in there with an ordinary
-  customer account does **not** drop that person into the tenant app: the
-  session is ended immediately and the screen says only "That account cannot
-  sign in here." Wrong password, unknown address and "not an operator" all
-  produce that same sentence, so the page will not confirm whether an email is
-  one of the few that can reconfigure every customer.
-- There is no SSO, no password reset and no sign-up on that page. Each would be
-  another way in to the highest-privilege screen in the system.
+  profile, no role and no `orgId`.
+- Customer `/login` on this suite is not an operator entrance. An operator
+  account that signs in here has no tenant profile, so it never enters the
+  customer app.
+- There is no SSO, no password reset and no sign-up on the operator page. Each
+  would be another way in to the highest-privilege screen in the system.
 
 **One browser, one identity.** Firebase Auth keeps a single session per browser
 profile, so signing in as the operator signs you out of the tenant app in that
@@ -73,7 +75,7 @@ roster of the platform's operators by anyone with an account.
 3. Firestore → Start collection `platformAdmins` → Document ID = that UID.
 4. Add one field, `note` (string), e.g. `platform owner`. The field is only there so the next person to read the console knows whose UID it is; existence is the grant.
 
-Then go to `/platform/login` and sign in with that account.
+Then go to `https://weehs.org/platform/` and sign in with that account.
 
 **Local development** — the emulator write is scripted:
 
@@ -142,8 +144,9 @@ keys, or those saves are refused.
 
 ## Organizations
 
-`/platform/organizations` lists every organization: its name, the activity
-already stored for it, and every admin's name and email.
+The organizations screen on `https://weehs.org/platform/` lists every
+organization: its name, the activity already stored for it, and every admin's
+name and email.
 
 Activity is not a new field. Nothing on the organization document says
 active or suspended. The page reports what is already there:

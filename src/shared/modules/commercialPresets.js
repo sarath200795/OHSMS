@@ -1,5 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Commercial product presets for the platform console.
+// Commercial product presets for the operator console at
+// https://weehs.org/platform/.
 //
 // weehs.org sells six products. Five of them are slices of this suite; the
 // sixth is the suite itself. The console still stores one boolean per registry

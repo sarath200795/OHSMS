@@ -115,7 +115,7 @@ export function isModuleEnabled(map, key) {
   if (!ALL_MODULE_KEYS.includes(key)) return true
   // An opt-in add-on needs an explicit yes; everything else needs no explicit
   // no. Both readings are of the same stored map, so an operator toggling a row
-  // on the Module access screen does the obvious thing either way.
+  // on the operator console does the obvious thing either way.
   if (optIn.has(key)) return map?.[key] === true
   return map?.[key] !== false
 }
@@ -158,14 +158,15 @@ export function subscribeEntitlement(orgId, cb) {
 }
 
 /**
- * Live entitlements for EVERY organization — the platform console's view.
+ * Live entitlements for EVERY organization — the operator console's view
+ * at https://weehs.org/platform/.
  *
  * Emits `{ [orgId]: { map, raw, exists } }`. `exists` is kept because "this org
  * has never been configured" and "this org was configured with everything on"
  * are the same map but not the same fact, and the console says so.
  *
  * Listing this collection is refused to everyone but a platform operator, so
- * this subscription is only ever mounted behind that guard.
+ * this subscription is only ever mounted behind that grant.
  */
 export function subscribeAllEntitlements(cb, onError) {
   return onSnapshot(

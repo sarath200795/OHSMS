@@ -1,13 +1,4 @@
-import {
-  collection,
-  doc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  serverTimestamp,
-  writeBatch,
-} from '../data/client.js'
+import { collection, doc, serverTimestamp, writeBatch } from '../data/client.js'
 import { db } from '../firebase'
 import { findOrgByName, orgIndexRef } from './orgData'
 import {
@@ -84,50 +75,5 @@ export async function fileProvisioningRequest(input) {
     mode: checked.value.mode,
     engine: checked.value.engine,
     authMethod: checked.value.authMethod,
-  }
-}
-
-// The platform console reads this. A tenant admin cannot: the rules refuse
-// list to everyone except a platform operator. Cap is the page's honesty
-// bound — a full customer directory of requests is not what this screen is.
-export const PROVISIONING_LIST_CAP = 100
-
-const LIST_FIELDS = [
-  'status',
-  'orgName',
-  'address',
-  'contactName',
-  'contactEmail',
-  'handoffContact',
-  'mode',
-  'engine',
-  'authMethod',
-  'authIssuer',
-  'authClientId',
-  'bucketMode',
-  'bucketName',
-  'bucketRegion',
-  'presignUrl',
-  'createdAt',
-  'dedicatedUrl',
-  'secretsReceived',
-]
-
-export async function listProvisioningRequests() {
-  const snap = await getDocs(
-    query(
-      collection(db, 'provisioningRequests'),
-      orderBy('createdAt', 'desc'),
-      limit(PROVISIONING_LIST_CAP)
-    )
-  )
-  return {
-    capped: snap.size >= PROVISIONING_LIST_CAP,
-    rows: snap.docs.map((d) => {
-      const data = d.data()
-      const row = { id: d.id }
-      for (const key of LIST_FIELDS) row[key] = data[key]
-      return row
-    }),
   }
 }

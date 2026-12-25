@@ -18,8 +18,6 @@ vi.mock('../../shared/auth/AuthContext', () => ({
     clearPendingMfa: vi.fn(),
     isAuthed: false,
     profile: null,
-    isPlatformAdmin: false,
-    platformAdminReady: true,
   }),
 }))
 vi.mock('react-router-dom', () => ({

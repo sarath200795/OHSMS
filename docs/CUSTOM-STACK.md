@@ -128,7 +128,7 @@ plane (`POST /requests`) or starting intake for one that is already
 The token is in that link and nowhere else: only its hash is stored. The
 confirmation says the contact is emailed when mail is configured. The shared
 wizard does not send the link and does not see the token. A platform
-operator can read the request at `/platform/provisioning`. That page lists
+operator can read the request on the console at `https://weehs.org/platform/`. That page lists
 the non-secret fields and cannot mark the request provisioned —
 `firestore.rules` refuses the update to every client, operator included.
 There is no sign-in until that company's IdP is live: no temporary WEEHS
@@ -211,11 +211,12 @@ Auth is per choice for the life of the organization:
   branch only. While the request is `requested`, there is no sign-in. Status
   to the contact is the handoff mail and, after fulfillment, the ready mail,
   both sent by the control plane when mail is configured. The confirmation
-  screen and `/platform/provisioning` are the record on the shared suite.
+  screen is the record on the shared suite. Operators read the request on the
+  console at `https://weehs.org/platform/`.
 
 Which modules an own-stack company may use is that company's decision, made
-by its admins and enforced in its database. `/platform` does not decide it.
-On the WEEHS database, `/platform` still does (`docs/PLATFORM-CONSOLE.md`).
+by its admins and enforced in its database. The operator console does not decide it.
+On the WEEHS database, `https://weehs.org/platform/` still does (`docs/PLATFORM-CONSOLE.md`).
 A module flag that only hides a tile is not the control, on either stack.
 
 The choice can be changed later, in either direction, only by the planned
@@ -477,8 +478,8 @@ Identity for the WEEHS branch is created in
 - `src/shared/auth/provisioning.js` — a secondary app, so creating a user
   does not replace the admin's session
 - `src/pages/auth/ForcePasswordChange.jsx`
-- `src/shared/auth/platformAdmin.js` — the operator grant, read from
-  Firestore
+- `platformAdmins/{uid}` — the operator grant. This suite no longer reads it
+  in the browser; the console at `https://weehs.org/platform/` does.
 - the S3 presign header
 - every Cloud Function that reads `request.auth`
 
@@ -856,7 +857,7 @@ temporary WEEHS account a pending request does not get.
 
 The module set follows the destination. On the company's database, the
 company decides and their database enforces it. On the WEEHS database,
-`/platform` decides. The move does not copy a module flag onto
+`https://weehs.org/platform/` decides. The move does not copy a module flag onto
 `organizations/{orgId}` in the shared suite. That document is writable by
 the organization's admin, which is why the entitlement does not live there
 (`docs/PLATFORM-CONSOLE.md`).
@@ -905,9 +906,9 @@ These are locked.
    does not select the driver.
 6. **While a request is `requested`, status is email only.** No sign-in
    until that company's IdP is live. No temporary WEEHS account.
-7. **An own-stack company controls which modules it may use.** `/platform`
-   does not. The company's database enforces the set. On the WEEHS
-   database, `/platform` still decides (`docs/PLATFORM-CONSOLE.md`).
+7. **An own-stack company controls which modules it may use.** The operator
+   console does not. The company's database enforces the set. On the WEEHS
+   database, `https://weehs.org/platform/` still decides (`docs/PLATFORM-CONSOLE.md`).
 8. **Moving between the WEEHS database and the company's database is in
    this design**, in either direction. It is the migration in the section
    above. It is not a runtime toggle.

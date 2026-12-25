@@ -101,15 +101,15 @@ Other cross-cutting pieces:
   WEEHS choice creates a WEEHS organization. The own-database choice files a
   provisioning request and does not serve traffic. The default build stays on
   Firestore.
-- **Platform console** — a separate application at `/platform` with its own
-  sign-in, deciding which modules each organization may use. See
-  `docs/PLATFORM-CONSOLE.md`.
+- **Platform console** — a separate application at `https://weehs.org/platform/`
+  deciding which modules each organization may use. This suite still enforces
+  those entitlements. See `docs/PLATFORM-CONSOLE.md`.
 
 ```
 src/
   shared/       firebase · auth · org · audit · crypto · data · storage · ui kit
                 layout · module-kit · docId · modules registry
-  pages/        auth/ · admin/ · analytics/ · platform/ · portal/ · Dashboard
+  pages/        auth/ · admin/ · analytics/ · portal/ · Dashboard
   modules/      incidents hira inspections audit ptw loto fire committee training
                 documents emergency objectives weather cctv stakeholder actions
 functions/      Cloud Functions (own package)

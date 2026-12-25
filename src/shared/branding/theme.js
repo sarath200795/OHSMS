@@ -225,8 +225,8 @@ export function cssVarsFromTokens(tokens) {
 
 /**
  * Write (or clear) the kit variables on <html>. Clearing restores the
- * `:root` defaults in index.css — which is what login, the platform console
- * and a signed-out tab should look like.
+ * `:root` defaults in index.css — which is what login and a signed-out tab
+ * should look like.
  */
 export function applyOrgTheme(tokens) {
   if (typeof document === 'undefined') return

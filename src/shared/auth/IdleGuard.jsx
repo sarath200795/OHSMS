@@ -1,15 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// The inactivity logout, as one component both shells mount.
+// The inactivity logout, as one component AppChrome mounts.
 //
-// It was inline in AppChrome, and that is how the platform console came to be
-// the only screen in the product without it. Every tenant route goes through
-// AppChrome; /platform deliberately does NOT — it has its own shell precisely
-// so a customer's name never sits above a list of every other customer — and
-// the timeout was never noticed missing on the way past.
-//
-// So the single highest-privilege account in the system, the one that decides
-// which modules every tenant may use, was the one that stayed signed in on an
-// unattended laptop indefinitely. The others logged out in fifteen minutes.
+// It was inline in AppChrome, and that is how a shell that did not go through
+// AppChrome came to be the only screen in the product without it. Every tenant
+// route goes through AppChrome; extracting the timeout keeps a later shell from
+// forgetting it the way that earlier one did.
 //
 // Extracted rather than copied. A second inline copy would be a second thing to
 // remember when the timeout changes, and this file exists because the first

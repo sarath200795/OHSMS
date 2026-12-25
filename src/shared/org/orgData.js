@@ -183,8 +183,8 @@ export async function listOrganizations() {
     .map((d) => {
       const data = d.data()
       // Own-stack reservations share this index so a typed name can say which
-      // door it uses. They are not tenants, and /platform does not choose
-      // their modules. Listing them here would show a request as a customer.
+      // door it uses. They are not tenants, and the operator console does not
+      // choose their modules. Listing them here would show a request as a customer.
       if (data.stack === 'own') return null
       return { id: data.orgId, name: data.name }
     })
