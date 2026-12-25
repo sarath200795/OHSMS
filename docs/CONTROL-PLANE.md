@@ -392,8 +392,8 @@ src/shared/data/realProviders.test.js` reads Google's and Microsoft's live
   company that brings its own database, that connection string goes into the
   deploy secret (step 3), arranged with the company directly.
 - **One instance.** `--max-instances=1`, as above.
-- **The shared site does not learn the outcome.** The request at
-  the request on the operator console stays `requested` after the environment goes live.
+- **The shared site does not learn the outcome.** The request on the operator
+  console stays `requested` after the environment goes live.
 - **Mail from the environment** is plain text and uses the SMTP settings given
   at deploy; without them the operator relays the handoff link.
 

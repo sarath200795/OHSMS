@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
-// The guard every signed-in shell mounts. It was inline in AppChrome, which is
-// how a shell that did not go through AppChrome ended up as the only route in
-// the product with no inactivity logout.
+// The guard AppChrome mounts. It was inline there, which is how a shell that
+// did not go through AppChrome ended up as the only route in the product with
+// no inactivity logout.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 

@@ -211,7 +211,8 @@ Auth is per choice for the life of the organization:
   branch only. While the request is `requested`, there is no sign-in. Status
   to the contact is the handoff mail and, after fulfillment, the ready mail,
   both sent by the control plane when mail is configured. The confirmation
-  screen and the operator console at `https://weehs.org/platform/` are the record on the shared suite.
+  screen is the record on the shared suite. Operators read the request on the
+  console at `https://weehs.org/platform/`.
 
 Which modules an own-stack company may use is that company's decision, made
 by its admins and enforced in its database. The operator console does not decide it.

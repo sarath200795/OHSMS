@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// The inactivity logout, as one component both shells mount.
+// The inactivity logout, as one component AppChrome mounts.
 //
 // It was inline in AppChrome, and that is how a shell that did not go through
 // AppChrome came to be the only screen in the product without it. Every tenant
-// route goes through AppChrome; a second shell that did not was never noticed
-// missing the timeout on the way past.
+// route goes through AppChrome; extracting the timeout keeps a later shell from
+// forgetting it the way that earlier one did.
 //
 // Extracted rather than copied. A second inline copy would be a second thing to
 // remember when the timeout changes, and this file exists because the first

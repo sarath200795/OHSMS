@@ -71,6 +71,11 @@ async function withRetry(fn, tries = 3) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null) // firebase auth user
   const [profile, setProfile] = useState(null) // users/{uid} doc
+  // False while a signed-in account's profile is still being read. `loading`
+  // only covers the first auth resolution; a later sign-in sets `user` before
+  // the profile arrives, and treating that gap as "no profile" would flash a
+  // dead-end at every tenant who just signed in.
+  const [profileReady, setProfileReady] = useState(false)
   const [org, setOrg] = useState(null) // organizations/{orgId} doc (live)
   const [loading, setLoading] = useState(true)
   // Which modules this organization may see. Defaults to the full product, so
@@ -84,9 +89,18 @@ export function AuthProvider({ children }) {
   useState(() => isOwnStackBuild() && adoptSessionFromHash())
 
   const refreshProfile = useCallback(async (uid) => {
-    const p = await getUserProfile(uid)
-    setProfile(p)
-    return p
+    try {
+      const p = await getUserProfile(uid)
+      setProfile(p)
+      return p
+    } catch (err) {
+      setProfile(null)
+      throw err
+    } finally {
+      // A failed read is still an answer: ProtectedRoute must not keep waiting
+      // for a profile that this attempt will never produce.
+      setProfileReady(true)
+    }
   }, [])
 
   useEffect(() => {
@@ -95,27 +109,36 @@ export function AuthProvider({ children }) {
       if (!uid) {
         setUser(null)
         setProfile(null)
+        setProfileReady(true)
         setLoading(false)
         return undefined
       }
       const sessionUser = { uid, getIdToken: async () => currentAccessToken() }
       setUser(sessionUser)
+      setProfileReady(false)
       startSession()
       refreshProfile(uid)
-        .catch(() => setProfile(null))
+        .catch(() => {
+          setProfile(null)
+          setProfileReady(true)
+        })
         .finally(() => setLoading(false))
       return undefined
     }
     if (!isFirebaseConfigured) {
+      setProfileReady(true)
       setLoading(false)
       return undefined
     }
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u)
       try {
-        if (u) await refreshProfile(u.uid)
-        else {
+        if (u) {
+          setProfileReady(false)
+          await refreshProfile(u.uid)
+        } else {
           setProfile(null)
+          setProfileReady(true)
           // Every identity change drops the encryption keys, not just an explicit
           // sign-out: a token revoked by the claims trigger, an expired session,
           // a switch of account on a shared site laptop all arrive here and
@@ -139,6 +162,7 @@ export function AuthProvider({ children }) {
         // already renders.
         reportError(err, { where: 'onAuthStateChanged' })
         setProfile(null)
+        setProfileReady(true)
       } finally {
         setLoading(false)
       }
@@ -302,6 +326,7 @@ export function AuthProvider({ children }) {
     // Set user immediately so isAuthed is true right away — don't wait for the
     // async listener, which would let the redirect bounce off ProtectedRoute.
     setUser(cred.user)
+    setProfileReady(false)
     // The inactivity clock belongs to this session from here, not to whatever
     // was last done in this browser. See startSession.
     startSession()
@@ -338,6 +363,7 @@ export function AuthProvider({ children }) {
         const uid = sessionUid(token)
         const sessionUser = { uid, getIdToken: async () => token }
         setUser(sessionUser)
+        setProfileReady(false)
         startSession()
         await refreshProfile(uid)
         return { status: 'signed-in', user: sessionUser }
@@ -412,6 +438,7 @@ export function AuthProvider({ children }) {
       clearAccessToken()
       setUser(null)
       setProfile(null)
+      setProfileReady(true)
       setPendingMfa(null)
       return
     }
@@ -426,6 +453,7 @@ export function AuthProvider({ children }) {
     await fbSignOut(auth)
     setUser(null)
     setProfile(null)
+    setProfileReady(true)
     // A half-finished sign-in must not outlive the session it belonged to.
     setPendingMfa(null)
   }
@@ -436,6 +464,7 @@ export function AuthProvider({ children }) {
     profile,
     org,
     loading,
+    profileReady,
     isAuthed: Boolean(user),
     isApproved: profile?.status === 'approved',
     role,
